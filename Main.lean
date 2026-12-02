@@ -1,6 +1,4 @@
 import Aoc26
 
-def main : IO Unit :=
-  let solutions := [ solution ]
-  for s in solutions do
-    IO.println s
+def main : IO Unit := do
+  Day02.solve
