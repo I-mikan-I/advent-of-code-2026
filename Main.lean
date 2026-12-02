@@ -1,4 +1,5 @@
 import Aoc26
 
 def main : IO Unit := do
+  Day01.solve
   Day02.solve
