@@ -1,4 +1,5 @@
 import Aoc26.Basic
+import Aoc26.Meta
 import Std
 
 
@@ -13,26 +14,26 @@ def ok_or : Except ε α -> (ε -> α) -> α
 end Except
 
 namespace Day01
-open Std.Internal.Parsec.String
-def parse : String -> List Nat
-  | s => let p : Parser $ List Nat := do
-      let mut result : List Nat := []
-      for _ in 0 ... 100000 do
-        ws.attempt
-        let next? <- (Functor.map some digits.attempt).orElse (λ _ => pure none)
-        if let .some x := next? then
-          result := result ++ [x]
-        else break
-      pure result
-    let parsed := (p.run s).ok_or (λ _ => [0])
-    parsed
+def input := load_input "day01.txt" day01
+
+-- open Std.Internal.Parsec.String
+-- def parse : String -> List Nat
+--   | s => let p : Parser $ List Nat := do
+--       let mut result : List Nat := []
+--       for _ in 0 ... 100000 do
+--         ws.attempt
+--         let next? <- (Functor.map some digits.attempt).orElse (λ _ => pure none)
+--         if let .some x := next? then
+--           result := result ++ [x]
+--         else break
+--       pure result
+--     let parsed := (p.run s).ok_or (λ _ => [0])
+--     parsed
 
 
 def _solve : IO (List Nat) := do
-  let input <- read_input "day01.txt"
-  let parsed := parse input
   let counts : Std.HashMap Nat Nat :=
-    parsed.foldl (λ dict val => ((dict.insert val ∘ (1 + ·)) <$> ((dict.get? val <|> .some 0))).getD dict ) {}
+    input.foldl (λ dict val => ((dict.insert val ∘ (1 + ·)) <$> ((dict.get? val <|> .some 0))).getD dict ) {}
   let sorted := counts.toList.mergeSort (λ (_, x) (_, y) => x <= y) |> List.reverse |> List.map (·.fst)
   return sorted
 
