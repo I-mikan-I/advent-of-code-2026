@@ -11,6 +11,7 @@ def findmin (ca : Array Char) : Nat := Id.run do
   let len := ca.size
   for i in 1 ... len + 1 do
     let slices := ca.toList.toChunks i
+
     sorry
   sorry
 
