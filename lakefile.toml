@@ -8,3 +8,6 @@ name = "Aoc26"
 [[lean_exe]]
 name = "aoc26"
 root = "Main"
+
+[leanOptions]
+maxRecDepth = 1000000
