@@ -9,5 +9,9 @@ name = "Aoc26"
 name = "aoc26"
 root = "Main"
 
+[[require]]
+name = "batteries"
+scope = "leanprover-community"
+
 [leanOptions]
 maxRecDepth = 1000000
