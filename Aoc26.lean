@@ -5,3 +5,4 @@ import Aoc26.Day01
 import Aoc26.Day02
 import Aoc26.Day03
 import Aoc26.Day04
+import Aoc26.Day05

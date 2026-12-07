@@ -41,12 +41,47 @@ partial def elabDay03 : Syntax -> MetaM Expr
 
 end Day03
 
+namespace Day05
+
+inductive Button
+  | div : Nat -> Button
+  | mul : Nat -> Button
+  | append : Nat -> Button
+  | subst : Char -> Char -> Button
+  | backspace
+  | octal
+  deriving Lean.ToExpr, DecidableEq, Repr, Inhabited
+
+declare_syntax_cat day05_
+declare_syntax_cat day05
+
+syntax:40 "[oct]" : day05_
+syntax:40 "[bksp]" : day05_
+syntax:40 "[" num "]" : day05_
+syntax:40 "[" num "->" num "]" : day05_
+syntax:40 "[*" num "]" : day05_
+syntax:40 "[/" num "]" : day05_
+syntax:40 day05_+ : day05
+
+def elabDay05 : Syntax -> MetaM Button
+  | `(day05_| [oct]) => pure $ Button.octal
+  | `(day05_| [bksp]) => pure $ Button.backspace
+  | `(day05_| [ $n:num ]) => pure $ Button.append n.getNat
+  | `(day05_| [ $f:num -> $t:num ]) => pure $ Button.subst (Nat.toDigits 10 f.getNat)[0]! (Nat.toDigits 10 t.getNat)[0]!
+  | `(day05_| [* $n:num]) => pure $ Button.mul n.getNat
+  | `(day05_| [/ $n:num]) => pure $ Button.div n.getNat
+  | _ => failure
+
+end Day05
+
 elab_rules : term
   | `(day01| $ns:num*) => do
     let nums := (·.getNat) <$> ns.toList
     return toExpr nums
   | `(day03| $_:day03fr* ) => do
     Day03.elabDay03 (<- getRef)
+  | `(day05| $lst:day05_* ) => do
+    toExpr <$> lst.toList.mapM (monadLift ∘ Day05.elabDay05 ∘ TSyntax.raw)
 
 elab "load_input" path:str day:ident : term => do
   let contents <- IO.FS.readFile $ System.FilePath.mk $ "inputs/" ++ path.getString
