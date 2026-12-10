@@ -74,6 +74,21 @@ def elabDay05 : Syntax -> MetaM Button
 
 end Day05
 
+namespace Day06
+
+declare_syntax_cat _day06
+declare_syntax_cat day06
+
+syntax:40 num "-" num,+ : _day06
+syntax:40 _day06+ : day06
+
+def elabDay06 : Syntax -> MetaM (Nat × List Nat)
+  | `(_day06| $f:num - $cs:num,*) =>
+    return (f.getNat , (cs.getElems.map (·.getNat)).toList)
+  | _ => failure
+
+end Day06
+
 elab_rules : term
   | `(day01| $ns:num*) => do
     let nums := (·.getNat) <$> ns.toList
@@ -82,6 +97,8 @@ elab_rules : term
     Day03.elabDay03 (<- getRef)
   | `(day05| $lst:day05_* ) => do
     toExpr <$> lst.toList.mapM (monadLift ∘ Day05.elabDay05 ∘ TSyntax.raw)
+  | `(day06| $inner:_day06*) => do
+    toExpr <$> inner.toList.mapM (·.raw |> Day06.elabDay06)
 
 elab "load_input" path:str day:ident : term => do
   let contents <- IO.FS.readFile $ System.FilePath.mk $ "inputs/" ++ path.getString
