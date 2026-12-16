@@ -33,7 +33,8 @@ def solve : IO Unit := do
       graph := graph.insertIfNew t []
       let current := graph[t]!
       if ¬current.contains s then graph := graph.insert t (current ++ [s])
-  let corners := graph.iter.filter (λ (k, v) => v.length = 2) |> Std.Iter.toList
+  let corners := graph.iter.filter (λ (_, v) => v.length = 2) |> Std.Iter.toList
+  dbg_trace corners
   let sssp1 := sssp corners[0]!.fst graph
   let sssp2 := sssp corners[1]!.fst graph
   let sssp3 := sssp corners[2]!.fst graph
@@ -43,6 +44,34 @@ def solve : IO Unit := do
   IO.println s!"result: {result}"
   let start := 1
   IO.println s!"sssp: {(sssp start graph).toList}"
+
+#eval solve
+
+def resolve (id : Nat) : Option $ Nat × Nat := do
+  let mut graph : Std.HashMap Nat (List Nat) := {}
+  for (s, to) in input do
+    graph := graph.insertIfNew s []
+    let current := graph[s]!
+    graph := graph.insert s (current ++ to)
+    for t in to do
+      graph := graph.insertIfNew t []
+      let current := graph[t]!
+      if ¬current.contains s then graph := graph.insert t (current ++ [s])
+  let sssp1 := sssp 1 graph |> (·[id]!)
+  let sssp2 := sssp 2 graph |> (·[id]!)
+  let sssp3 := sssp 3 graph |> (·[id]!)
+  let mut result := .none
+  for x_cand in 0 ...= sssp1 * 2 do
+    let x_cand : Int := x_cand - sssp1
+    let y_cand : Int := sssp1 - x_cand.natAbs
+    for c in [-1, 1] do
+      let y_cand := c * y_cand
+      let x := 47 + x_cand
+      let y := 30 + y_cand
+      if ((x - 29).natAbs + (y - 59).natAbs) = sssp2 ∧ ((x - 56).natAbs + (y - 35).natAbs)  = sssp3 ∧ (y_cand = 0 ∨ x_cand = 0) then
+        result := dbgTrace "found!" (λ _ => .some (x.natAbs, y.natAbs))
+  result
+
 
 def solve2 : IO Unit := do
   let mut graph : Std.HashMap Nat (List Nat) := {}
@@ -54,12 +83,26 @@ def solve2 : IO Unit := do
       graph := graph.insertIfNew t []
       let current := graph[t]!
       if ¬current.contains s then graph := graph.insert t (current ++ [s])
-  let sssp1 := sssp 1 graph
-  let sssp2 := sssp 2 graph
-  let sssp3 := sssp 3 graph
-  IO.println s!"distances: {sssp1[2026]!} {sssp2[2026]!} {sssp3[2026]!}"
-  let start := 1
+  let corners := graph.iter.filter (λ (_, v) => v.length = 2) |> Std.Iter.toList
+  let corner1 := corners[0]!.fst
+  let corner2 := corners.tail.filter (λ (id, _) => (sssp (id) graph)[corner1]! =  40) |> (·.map (·.fst))
+  dbg_trace corner1
+  dbg_trace corner2
+  let adjusted := [(1, 47, 30), (2, 29, 59), (3, 56, 35), (2026, 1, 1)].map (λ ((id, x, y) : (Nat × (Int × Int))) =>
+    let sssp1 := sssp corner1 graph |> (·[id]!)
+    let sssp2 := sssp corner2[0]! graph |> (·[id]!)
+    let sssp3 := sssp corner2[1]! graph |> (·[id]!)
+    let xd := sssp1 + sssp2 - 40
+    let yd := sssp1 + sssp3 - 40
+    (xd, yd))
+  dbg_trace adjusted
 
 #eval solve2
+
+/-
+
+[(47, 30), (29, 59), (56, 35)] = A [(8, 26), (66, 62), (18, 8)] + b
+
+-/
 
 end Day06
