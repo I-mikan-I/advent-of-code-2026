@@ -88,7 +88,7 @@ def solve2 : IO Unit := do
   let corner2 := corners.tail.filter (λ (id, _) => (sssp (id) graph)[corner1]! =  40) |> (·.map (·.fst))
   dbg_trace corner1
   dbg_trace corner2
-  let adjusted := [(1, 47, 30), (2, 29, 59), (3, 56, 35), (2026, 1, 1)].map (λ ((id, x, y) : (Nat × (Int × Int))) =>
+  let adjusted := [(1), (2), (3), (2026)].map (λ (id : Nat ) =>
     let sssp1 := sssp corner1 graph |> (·[id]!)
     let sssp2 := sssp corner2[0]! graph |> (·[id]!)
     let sssp3 := sssp corner2[1]! graph |> (·[id]!)
@@ -96,6 +96,17 @@ def solve2 : IO Unit := do
     let yd := sssp1 + sssp3 - 40
     (xd, yd))
   dbg_trace adjusted
+  let coeffs : Vector (Vector Rat 3) 3 := ⟨ adjusted.take 3 |> λ l => l.toArray.map (λ (x, y) => #v[x, y, 1]), by simp [adjusted] ⟩
+  let vals : Vector (Vector Rat 2) 3 := #v[
+    #v[47, 30],
+    #v[29, 59],
+    #v[56, 35],
+  ]
+  let solution := gauss coeffs vals
+  let oldPoint := adjusted[3]!
+  let newPoint := (solution[0][0] * oldPoint.1 + solution[1][0] * oldPoint.2 + solution[2][0], solution[0][1] * oldPoint.1 + solution[1][1] * oldPoint.2 + solution[2][1])
+  dbg_trace solution.toList.map (·.toList)
+  dbg_trace newPoint
 
 #eval solve2
 
