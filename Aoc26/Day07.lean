@@ -3,71 +3,55 @@ import Aoc26.Basic
 
 namespace Day07
 def input2 := load_input "day07.txt" day07
-def input: Std.HashMap String (List Expr) := input2.foldl (λ s (k, v) => s.insert k ((s.getD k []).append [v])) {}
-#eval input
+def exprs := input2.1
+def mapping := input2.2
+def input: Std.HashMap Id (List Expr) := exprs.foldl (λ s (k, v) => s.insert k ((s.getD k []).append [v])) {}
 
+def solveEqs :=  Id.run do
+  let maxId := mapping.size
+  let system := input.toList.flatMap (λ (id, exprs) =>
+    exprs.map (λ e => match e with
+      | Expr.const x y =>
+        let coeff := (Array.replicate id (Rat.ofInt 0)) ++ #[1] ++ (Array.replicate (maxId - id) 0)
+        let vals := #v[Rat.ofInt x, y]
+        (coeff, vals)
+      | Expr.between l r =>
+        /- id = l/2 + r2 -/
+        let coeff := (Array.replicate (maxId + 1) 0)
+        let coeff := coeff.set! id (-1)
+        let coeff := coeff.set! l (0.5)
+        let coeff := coeff.set! r (0.5)
+        (coeff, #v[0, 0])
+      | Expr.offset of x y =>
+        let coeff := (Array.replicate (maxId + 1) 0)
+        let coeff := coeff.set! id (-1)
+        let coeff := coeff.set! of (1)
+        (coeff, #v[-x, -y])
+    )
+  )
+  let system : {x :  Array (Vector Rat (maxId + 1)) × Array (Vector Rat 2) // x.fst.size == x.snd.size} := system.foldl (λ ⟨ (coeffs, vals), h ⟩ (coeff, val) =>
+    ⟨(coeffs.push (Vector.ofFn (λ i => coeff.getD i 0)), vals.push val), by grind ⟩
+   ) ⟨ (#[], #[]), by grind ⟩
+  let system := (Vector.ofFn (λ i => system.val.1.getD i 0), Vector.ofFn (λ i => system.val.2.getD i 0))
+  gauss system.1 system.2
 
-abbrev CacheM := StateM (Std.HashMap String (Int × Int))
+def part02 : String := Id.run do
+  let solution := solveEqs
+  let xId := mapping["X"]!
+  let xIdx := (solution.1.zip (Vector.ofFn (id))).find? (λ (row, _) => row[xId]! = 1) |> (Option.get!) |> (·.2)
+  let point := solution.2[xIdx]!.toList
+  return s!"{point[0]!},{point[1]!}"
 
-partial def cached (ident: String) : CacheM (Option (Int × Int)) := do
-  OptionT.run do
-    let s <- get
-    let exprs <- OptionT.mk (pure input[ident]?)
-    let res <- match s.get? ident with
-        |.some v => OptionT.mk (pure v)
-        |.none =>
-            let res : List (Option (Int × Int)) := exprs.map (λ e => match e with
-              | .const n1 n2 => .some (n1, n2)
-              | .between l r => do
-                  let (x1, y1) <- s[l]?
-                  let (x2, y2) <- s[r]?
-                  (min x1 x2 + (max x1 x2 - min x1 x2) / 2, min y1 y2 + (max y1 y2 - min y1 y2) / 2)
-              | .offset e x y =>  do
-                  let (x1, y1) <- s[e]?
-                  (x1 + x, y1 + y)
-              | .across l v => do
-                  let (x1, y1) <- s[l]?
-                  let (x2, y2) <- s[v]?
-                  let xd := x2 - x1
-                  let yd := y2 - y1
-                  (x2 + xd, y2 + yd)
-            )
-            let res := (res.find? (λ o => o.isSome)).getD .none
-            OptionT.mk (pure res)
-    modify (·.insert ident res)
-    for (other, e2s) in input do
-      if e2s.any (fun l => exprs.any (λ r => l = r)) then
-        modify (·.insert other res)
-    let res <- OptionT.mk (pure res)
-    return res
+def part01 : String := Id.run do
+  let solution := solveEqs
+  let xId := mapping["SHOVEL"]!
+  let xIdx := (solution.1.zip (Vector.ofFn (id))).find? (λ (row, _) => row[xId]! = 1) |> (Option.get!) |> (·.2)
+  let point := solution.2[xIdx]!.toList
+  return s!"{point[0]!},{point[1]!}"
 
-def solved := ((input.keys.mapM cached).run {}).snd
-
-#check solved
-#eval solved
-
-def part02 : IO Unit := do
-
-  let x := do
-    let mut result : Option (Int × Int) := .none
-    for i in 0 ... 10000 do
-      let mut prev : Std.HashMap String (Int × Int) <- get
-      for k in input.keys do
-        result <- cached k
-      let next <- get
-      if next.size = prev.size then dbg_trace s!"breaking after {i} iterations" break
-    cached "X"
-  let x := (x.run {}).fst
-  IO.println s!"x: {x.toList}"
-
-  let inverted := Std.HashSet.ofList (solved.values)
-  for (r, c) in solved.values do
-    if [(-1, -1), (-1, 1), (1, -1), (1, 1)].all (λ (r', c') => inverted.contains (r + r', c + c')) then
-      IO.println s!"Candidate at {r},{c}"
-
-#eval part02
 
 def solve :IO Unit := do
-  IO.println s!"{repr input2}"
+  IO.println s!"Day07: {part01} and {part02}!"
+
 
 end Day07

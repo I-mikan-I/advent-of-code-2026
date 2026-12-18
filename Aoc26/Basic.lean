@@ -4,7 +4,7 @@ def read_input : (filename : String) -> IO String := fun filename =>
   IO.FS.readFile $ System.FilePath.mk $ "inputs/" ++ filename
 
 
-def gauss  {n m : Nat} (coeffs : Vector (Vector Rat n) n) (vals : Vector (Vector Rat m) n) : Vector (Vector Rat m) n :=
+def gauss  {n m : Nat} (coeffs : Vector (Vector Rat n) n) (vals : Vector (Vector Rat m) n) : Vector (Vector Rat n) n × Vector (Vector Rat m) n :=
   let find_pivot (coeffs : Vector (Vector Rat n) n) (col curr_row : Fin n) : (Fin n × Rat) :=
     ((λ (k) => let k2 : (Fin n) := Fin.mk (k.val) ((by have := k.property; rw [Std.Rco.mem_toList_iff_mem] at this; have := Std.Rco.lt_upper_of_mem this; grind )); (k2, (coeffs[k2][col]))) <$> ((curr_row.val ... n).toList.attach.find?
       (λ (k) =>
@@ -31,9 +31,10 @@ def gauss  {n m : Nat} (coeffs : Vector (Vector Rat n) n) (vals : Vector (Vector
       for h: row2 in (0 ... n) do
         if row2 = curr_row then continue
         let subcoeff := coeffs[row2][col]
+        if subcoeff = 0 then continue
         coeffs := coeffs.set row2 (subtract (coeffs[curr_row]) (coeffs[row2]) subcoeff)
         vals := vals.set row2 (subtract (vals[curr_row]) (vals[row2]) subcoeff)
-    return vals
+    return (coeffs, vals)
 
 
 partial def fix [Inhabited β] (f : (α -> β) -> α -> β) : α -> β := f (fix f)

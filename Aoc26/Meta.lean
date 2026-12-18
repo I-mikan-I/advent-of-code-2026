@@ -99,28 +99,46 @@ syntax:40 ident "is" "between" ident "and" ident : _day07
 syntax:40 ident "is" ("+" <|> "-") num (",+" <|> ",-")num "from" ident : _day07
 syntax:40 _day07* : day07
 
+abbrev Id := Nat
+
 inductive Expr where
   | const: Nat -> Nat -> Expr
-  | between: String -> String -> Expr
-  | offset: String -> Int -> Int -> Expr
-  | across: String -> String -> Expr
+  | between: Id -> Id -> Expr
+  | offset: Id -> Int -> Int -> Expr
 deriving Lean.ToExpr, DecidableEq, Repr, Inhabited
 
-def elabDay07 : Syntax -> MetaM (List (String × Expr))
+@[reducible]
+def ElabState m α := StateT (Std.HashMap String Id × Id) m α
+
+namespace ElabState
+variable [Monad m]
+variable {e : ElabState m α}
+
+def getId (s : String) : ElabState m Id := do
+  let state <- get
+  let ⟨ h, next ⟩ := state
+  match h.get? s with
+    | .some id => return id
+    | .none =>
+      set ( h.insert s next, next + 1 )
+      return next
+
+end ElabState
+
+open ElabState in
+def elabDay07 : Syntax -> (ElabState MetaM (List (Id × Expr)))
   | `(_day07| $var:ident is at $n:num , $k:num) => do
     let e := Expr.const n.getNat k.getNat
-    return  [(var.getId.toString, e)]
+    let id <- ElabState.getId var.getId.toString
+    return  [(id, e)]
   | `(_day07| $var:ident is between $l:ident and $r:ident) => do
-    let e := Expr.between l.getId.toString r.getId.toString
-    let e2 := Expr.across l.getId.toString var.getId.toString
-    let e3 := Expr.across r.getId.toString var.getId.toString
-    return  [(var.getId.toString, e), (r.getId.toString, e2), (l.getId.toString, e3)]
+    let e := Expr.between (<- getId l.getId.toString) (<- getId r.getId.toString)
+    return  [(<- getId var.getId.toString, e)]
   | `(_day07| $var:ident is $p $x:num $p2 $y:num from $s:ident) => do
     let x := x.getNat |> Int.ofNat |> (λ n => if p.raw.getKind = `token.«-» then -n else n)
     let y := y.getNat |> Int.ofNat |> (λ n => if p2.raw.getKind = `token.«,-» then -n else n)
-    let e := .offset s.getId.toString x y
-    let e2 := .offset var.getId.toString (-x) (-y)
-    return  [(var.getId.toString, e), (s.getId.toString, e2)]
+    let e := .offset (<- getId s.getId.toString) x y
+    return  [((<- getId var.getId.toString), e)]
   | _ => failure
 
 end Day07
@@ -136,9 +154,13 @@ elab_rules : term
   | `(day06| $inner:_day06*) => do
     toExpr <$> inner.toList.mapM (·.raw |> Day06.elabDay06)
   | `(day07| $inner:_day07*) => do
-    let e <- inner.toList.mapM (·.raw |> Day07.elabDay07)
-    let e := e.foldl (λ a s => List.append a s) {}
-    elabTerm (<- `( $(<- (toExpr e |> exprToSyntax)))) none
+    let e := StateT.run ( inner.toList.mapM (·.raw |> Day07.elabDay07)) ({}, 0)
+    let e <- e
+    let lst := e.1.foldl (λ a s => List.append a s) {}
+    let mapping := e.2.1
+    let mapping <- `( $(<- (toExpr mapping.toList |> exprToSyntax)))
+    let mapping <- `( Std.HashMap.ofList $mapping)
+    elabTerm (<- `( ($(<- (toExpr (lst) |> exprToSyntax)), $mapping))) none
 
 elab "load_input" path:str day:ident : term => do
   let contents <- IO.FS.readFile $ System.FilePath.mk $ "inputs/" ++ path.getString

@@ -5,7 +5,6 @@ import Aoc26.Meta
 namespace Day05
 
 def input := load_input "day05.txt" day05
-#eval input
 
 namespace Button
 
