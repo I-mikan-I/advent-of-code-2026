@@ -26,8 +26,6 @@ def forestRow.parenthesizer : PrettyPrinter.Parenthesizer :=
 syntax:40 forestRow : day03fr
 syntax:40 day03fr+ : day03
 
-#print Lean.TSyntax
-
 inductive Forest
   | Empty
   | Tree
