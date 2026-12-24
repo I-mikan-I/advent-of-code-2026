@@ -9,3 +9,4 @@ def main : IO Unit := do
   Day06.solve
   Day07.solve
   Day08.solve
+  Day09.solve
