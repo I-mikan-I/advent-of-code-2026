@@ -7,6 +7,19 @@ open Lean Elab Meta Term
 declare_syntax_cat day01
 syntax:40 (num)+: day01
 
+macro "mk_char_parser " name:ident c:char : command => do
+  let fmtName := mkIdent (name.getId ++ `formatter)
+  let parName := mkIdent (name.getId ++ `parenthesizer)
+  `(def $name : Parser.Parser :=
+    Parser.withAntiquot (Parser.mkAntiquot $(quote name.getId.toString) $(quote name.getId))
+    { fn := (Parser.chFn $c)}
+    @[combinator_formatter $name]
+    def $fmtName : PrettyPrinter.Formatter :=
+      PrettyPrinter.Formatter.visitAtom Name.anonymous
+    @[combinator_parenthesizer $name]
+    def $parName : PrettyPrinter.Parenthesizer :=
+      PrettyPrinter.Parenthesizer.visitToken)
+
 namespace Day03
 declare_syntax_cat day03
 declare_syntax_cat day03fr
@@ -141,6 +154,108 @@ def elabDay07 : Syntax -> (ElabState MetaM (List (Id × Expr)))
 
 end Day07
 
+namespace Day10
+
+declare_syntax_cat day10
+declare_syntax_cat _day10
+declare_syntax_cat __day10
+declare_syntax_cat ___day10
+declare_syntax_cat field
+declare_syntax_cat sep2
+declare_syntax_cat sep1
+
+mk_char_parser dot '.'
+mk_char_parser nl '\n'
+mk_char_parser pound '#'
+mk_char_parser S 'S'
+mk_char_parser _at '@'
+
+syntax:20 pound : __day10
+syntax:20 dot : __day10
+syntax:20 S : __day10
+syntax:20 _at : __day10
+syntax:20 (noWs nl noWs nl) : sep2
+syntax:20 (noWs nl) : sep1
+syntax:20 __day10 (noWs __day10)* : _day10
+syntax:20 _day10 (atomic(noWs nl _day10))* : field
+syntax:20 field (atomic(noWs nl noWs nl field))* : ___day10
+syntax:20 (___day10) : day10
+
+abbrev Id := Nat
+
+inductive Direction where
+  | l
+  | r
+  | u
+  | d
+deriving Repr, Inhabited, DecidableEq, Lean.ToExpr
+
+instance : Quote Direction where
+  quote x :=
+    match x with
+      | .l => mkIdent (``Direction.l)
+      | .r => mkIdent (``Direction.r)
+      | .u => mkIdent (``Direction.u)
+      | .d => mkIdent (``Direction.d)
+
+instance : Coe (Id × Direction) Id where
+  coe a := a.fst
+
+structure Field where
+  adjs : Std.TreeMap Id (List (Id × Direction))
+  shelters : List Id
+  begin: List Id
+deriving Repr, Inhabited
+
+def elabDay10 : Syntax -> MetaM (Syntax)
+  | `(___day10|$f1:field $[$_$_$f:field]*) => do
+    let fields <- OptionT.run do
+      let fields <- (#[f1] ++ f).mapM (
+      fun s => match s with
+        | `(field| $r1:_day10 $[$_$rows:_day10]*) =>
+          (#[r1] ++ rows).mapM (
+            fun s => match s with
+              | `(_day10|$t1:__day10 $[$t:__day10]*) =>
+                pure $ (#[t1] ++ t).map (·.raw.getSubstring?.get!.toString.toList[0]!)
+              | _ => failure
+          )
+        | _ => failure
+      )
+      return fields
+    if h: fields.isNone then failure else
+    let fields := fields.get (by grind [Option.isSome_eq_false_iff])
+    let fields := fields.map (fun f => Id.run do
+      let mut id := 0
+      let mut shelters := []
+      let mut begin := []
+      let mut adjs := {}
+      let mut idp : Std.HashMap (Int × Int) Id := {}
+
+      for h: r in 0 ... f.size do
+        let row := f[r]
+        for h2 : c in 0 ... row.size do
+          let ch := row[c]
+          if ch = '#' then continue
+          for (r', c', dir, dir') in [(Int.ofNat r - 1, Int.ofNat c, Direction.d, Direction.u), (r, c - 1, Direction.r, Direction.l)] do
+            if let .some i := idp.get? (r', c') then
+              adjs := adjs.alter i (match · with | .some ls => Option.some ([(id, dir)] ++ ls) | .none => .some [(id, dir)])
+              adjs := adjs.alter id (match · with | .some ls => Option.some ([(i, dir')] ++ ls) | .none => .some [(i, dir')])
+          if ch = 'S' then shelters := [id] ++ shelters
+          if ch = '@' then begin := [id] ++ begin
+          idp := idp.insert (r, c) id
+          id := id + 1
+
+
+      return Field.mk adjs shelters begin
+    )
+    let res <- `([$(Syntax.TSepArray.ofElems (<- fields.mapM (λ f =>
+      `(Day10.Field.mk (Std.TreeMap.ofList $(quote f.adjs.toList)) $(quote f.shelters) $(quote f.begin))
+      ))),*])
+    return res
+  | _ => failure
+
+end Day10
+
 elab_rules : term
   | `(day01| $ns:num*) => do
     let nums := (·.getNat) <$> ns.toList
@@ -159,6 +274,9 @@ elab_rules : term
     let mapping <- `( $(<- (toExpr mapping.toList |> exprToSyntax)))
     let mapping <- `( Std.HashMap.ofList $mapping)
     elabTerm (<- `( ($(<- (toExpr (lst) |> exprToSyntax)), $mapping))) none
+  | `(day10| $inner:___day10) => do
+    let e <-(Day10.elabDay10 inner.raw)
+    elabTerm e .none
 
 elab "load_input" path:str day:ident : term => do
   let contents <- IO.FS.readFile $ System.FilePath.mk $ "inputs/" ++ path.getString
