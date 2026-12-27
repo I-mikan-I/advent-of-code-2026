@@ -4,6 +4,15 @@ import Lean.Meta
 
 open Lean Elab Meta Term
 
+declare_syntax_cat signedNum
+syntax (name := signedNumPos) num : signedNum
+syntax (name := signedNumNeg) "-"num : signedNum
+
+@[macro signedNumPos, macro signedNumNeg] def expandSignedNumPos : Macro
+  | `(signedNum| $n:num) => do return <- `($n)
+  | `(signedNum| -$n:num) => do return <- `(-$n)
+  | _ => Macro.throwUnsupported
+
 declare_syntax_cat day01
 syntax:40 (num)+: day01
 
@@ -256,6 +265,53 @@ def elabDay10 : Syntax -> MetaM (Syntax)
 
 end Day10
 
+namespace Day11
+
+declare_syntax_cat day11
+declare_syntax_cat instr
+declare_syntax_cat d11expr
+declare_syntax_cat d11cond
+
+syntax:20 "if" "acc" "<" signedNum : d11cond
+syntax:20 "if" "acc" ">" signedNum : d11cond
+syntax:20 "acc" "+" signedNum (d11cond)? : d11expr
+syntax:20 signedNum "-" "acc" (d11cond)? : d11expr
+syntax:20 "acc" "=" d11expr : instr
+syntax:20 (instr)+ : day11
+partial def elabDay11 : Syntax -> TermElabM Expr
+  | `(instr| acc = $e:d11expr) => do
+    elabDay11 e.raw
+  | `(d11cond| if acc < $n:signedNum) => do
+    let num <- elabTerm n (some (.const ``Int []))
+    return mkApp4 (.const ``LT.lt [0]) (.const ``Int []) (.const ``Int.instLTInt []) (.bvar 0) num
+  | `(d11cond| if acc > $n:signedNum) => do
+    let num <- elabTerm n (some (.const ``Int []))
+    return mkApp4 (.const ``GT.gt [0]) (.const ``Int []) (.const ``Int.instLTInt []) (.bvar 0) num
+  | `(d11expr| acc + $n:signedNum $[$cond:d11cond]?) => do
+    withLocalDecl `acc BinderInfo.default (.const ``Int []) fun a => do
+      let c <- if let .some stx := cond then
+        elabDay11 stx.raw else
+        pure (mkConst ``True)
+      let sum <- mkAppM ``HAdd.hAdd #[a, (<- elabTerm n (some (.const ``Int [])))]
+      let body <- mkAppM ``ite #[c.instantiate1 a, sum, a]
+      mkLambdaFVars #[a] body
+  | `(d11expr| $n:signedNum - acc $[$cond:d11cond]?) => do
+    withLocalDecl `acc BinderInfo.default (.const ``Int []) fun a => do
+      let c <- if let .some stx := cond then
+        elabDay11 stx.raw else
+        pure (mkConst ``True)
+      let sum <- mkAppM ``HSub.hSub #[(<- elabTerm n (some (.const ``Int []))), a]
+      let body <- mkAppM ``ite #[c.instantiate1 a, sum, a]
+      mkLambdaFVars #[a] body
+  | `(day11| $i:instr*) => do
+    let instrs <- i.mapM elabDay11
+    withLocalDecl `acc BinderInfo.default (.const ``Int []) fun a => do
+      let body := instrs.foldl (fun accc f => mkApp f accc) a
+      mkLambdaFVars #[a] body
+  | _ => throwUnsupportedSyntax
+
+end Day11
+
 elab_rules : term
   | `(day01| $ns:num*) => do
     let nums := (·.getNat) <$> ns.toList
@@ -277,6 +333,8 @@ elab_rules : term
   | `(day10| $inner:___day10) => do
     let e <-(Day10.elabDay10 inner.raw)
     elabTerm e .none
+  | `(day11| $_:instr*) => do
+    Day11.elabDay11 (<- getRef)
 
 elab "load_input" path:str day:ident : term => do
   let contents <- IO.FS.readFile $ System.FilePath.mk $ "inputs/" ++ path.getString
