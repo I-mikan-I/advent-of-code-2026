@@ -50,6 +50,6 @@ def part02 : String :=
   String.ofList (( 100000000000000 +  ps - 1 ...  100000000000000 + ps + len - 1).toList.map letter_pos_inv)
 
 def solve : IO Unit :=
-  IO.println s!"Day08: {part01} and {part02}"
+  IO.println s!"Day08: {part01} and {part02}!"
 
 end Day08

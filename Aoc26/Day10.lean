@@ -73,5 +73,5 @@ def part02 := Id.run do
   return result
 
 def solve : IO Unit :=
-  IO.println s!"Day10: {part01} and {repr part02}"
+  IO.println s!"Day10: {part01} and {repr part02}!"
 end Day10

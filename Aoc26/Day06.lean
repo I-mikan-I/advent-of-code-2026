@@ -74,6 +74,6 @@ def part02 : (Nat × Nat) := Id.run do
 def solve : IO Unit := do
   let sol1 := part01
   let sol2 := part02
-  IO.println s!"Day06: {sol1} and {sol2}"
+  IO.println s!"Day06: {sol1} and {sol2}!"
 
 end Day06

@@ -204,6 +204,6 @@ def solve : IO Unit := do
     return print_time
     ) {}
   if let .some (solution, grd) := res02 then
-    IO.println s!", {solution}"
+    IO.println s!"and {solution}!"
 
 end Day09

@@ -158,6 +158,6 @@ def countIvs (ivs : List (Int × Int)) : Nat :=
 def part02 : Nat := countIvs preimage.val
 
 def solve : IO Unit := do
-  IO.println s!"Day11: {part01} {part02}"
+  IO.println s!"Day11: {part01} and {part02}!"
 
 end Day11

@@ -35,6 +35,6 @@ def part02 : Nat := Id.run do
 def solve : IO Unit := do
   let result := {0} |> expand |> expand |> expand
   let sum := result.fold (· + ·) 0
-  IO.println s!"Day05: {sum} and {part02}"
+  IO.println s!"Day05: {sum} and {part02}!"
 
 end Day05

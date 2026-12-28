@@ -31,7 +31,7 @@ def solve : IO Unit := do
   let rows2 := (·.toString.toList.toArray) <$> (input.split "\n").toList
   let rows2 := rows2.foldl Array.append {}
   let result2 := rows2 |> findmin
-  IO.println s!"Day04: {result1} and {result2}"
+  IO.println s!"Day04: {result1} and {result2}!"
   return ()
 
 end Day04

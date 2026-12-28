@@ -12,3 +12,4 @@ import Aoc26.Day08
 import Aoc26.Day09
 import Aoc26.Day10
 import Aoc26.Day11
+import Aoc26.Day12
